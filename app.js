@@ -1000,6 +1000,7 @@ function renderAdmin() {
   var box = h('div', {}); app.append(box);
   if (adminTab === 'users') adminUsers(box); else if (adminTab === 'emails') adminEmails(box); else if (adminTab === 'products') adminProducts(box);
 }
+var permOpen = {};
 function adminUsers(box) {
   box.append(h('div', { class: 'empty' }, 'Loading users…'));
   sb.from('profiles').select('*').order('created_at', { ascending: false }).then(function (r) {
@@ -1026,7 +1027,7 @@ function adminUsers(box) {
       if (u.status === 'approved' && isAdmin() && !self) {
         var rs = h('select', { style: 'width:auto;padding:8px', onchange: function (e) {
           var v = e.target.value, nm = u.full_name || u.email;
-          if (v === 'custom') { role = 'custom'; paintPerms(true); return; }
+          if (v === 'custom') { role = 'custom'; permOpen[u.id] = true; paintPerms(true); return; }
           if (v === 'admin') { ask('Make ' + nm + ' an admin?', 'They will be able to do everything, including giving ranks and permissions to others.', 'Make admin', function () { upd({ is_admin: true }); }, false); e.target.value = role; return; }
           var p = {}; ROLES[v][1].forEach(function (k) { p[k] = true; });
           upd({ is_admin: false, perms: p });
@@ -1035,7 +1036,9 @@ function adminUsers(box) {
         function paintPerms(show) {
           permBox.textContent = '';
           if (u.is_admin) { permBox.append(h('div', { class: 'note', style: 'margin-top:6px' }, 'Admins have every permission.')); return; }
-          if (!show) { permBox.append(h('button', { class: 'btn sec sm', style: 'margin-top:8px', onclick: function () { paintPerms(true); } }, 'Show permissions')); return; }
+          permOpen[u.id] = !!show;
+          if (!show) { permBox.append(h('button', { class: 'btn sec sm', style: 'margin-top:8px', onclick: function () { paintPerms(true); } }, '▸ Show permissions')); return; }
+          permBox.append(h('button', { class: 'btn sec sm', style: 'margin:8px 0 4px', onclick: function () { paintPerms(false); } }, '▾ Hide permissions'));
           PERMS.forEach(function (p) {
             var cb = h('input', { type: 'checkbox', checked: !!(u.perms && u.perms[p[0]] === true), onchange: function (e) {
               var np = Object.assign({}, u.perms || {}); if (e.target.checked) np[p[0]] = true; else delete np[p[0]];
@@ -1045,7 +1048,7 @@ function adminUsers(box) {
           });
         }
         card.append(h('div', { class: 'row', style: 'margin-top:8px' }, h('span', { class: 'note' }, 'Rank:'), rs), permBox);
-        paintPerms(role === 'custom');
+        paintPerms(!!permOpen[u.id]);
       } else if (u.status === 'approved' && !isAdmin()) {
         card.append(h('div', { class: 'note', style: 'margin-top:6px' }, 'Only admins can change ranks and permissions.'));
       }
